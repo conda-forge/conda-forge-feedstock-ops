@@ -174,7 +174,7 @@ def _rerender_feedstock(*, exclusive_config_file, timeout):
             input_permissions = load(f)
 
         fs_dir = os.path.join(tmpdir, os.path.basename(input_fs_dir))
-        sync_dirs(input_fs_dir, fs_dir, ignore_dot_git=True, update_git=False)
+        sync_dirs(input_fs_dir, fs_dir, update_git=False)
         logger.debug(
             "copied container feedstock dir %s: %s", fs_dir, os.listdir(fs_dir)
         )
@@ -289,7 +289,7 @@ def _parse_package_and_feedstock_names():
         )
 
         fs_dir = os.path.join(tmpdir, os.path.basename(input_fs_dir))
-        sync_dirs(input_fs_dir, fs_dir, ignore_dot_git=True, update_git=False)
+        sync_dirs(input_fs_dir, fs_dir, update_git=False)
         logger.debug(
             "copied container feedstock dir %s: %s", fs_dir, os.listdir(fs_dir)
         )
@@ -325,7 +325,7 @@ def _lint():
         )
 
         fs_dir = os.path.join(tmpdir, os.path.basename(input_fs_dir))
-        sync_dirs(input_fs_dir, fs_dir, ignore_dot_git=True, update_git=False)
+        sync_dirs(input_fs_dir, fs_dir, update_git=False)
         logger.debug(
             "copied container feedstock dir %s: %s", fs_dir, os.listdir(fs_dir)
         )
@@ -402,7 +402,7 @@ def _convert_feedstock_to_v1():
             input_permissions = load(f)
 
         fs_dir = os.path.join(tmpdir, os.path.basename(input_fs_dir))
-        sync_dirs(input_fs_dir, fs_dir, ignore_dot_git=True, update_git=False)
+        sync_dirs(input_fs_dir, fs_dir, update_git=False)
         logger.debug(
             "copied container feedstock dir %s: %s", fs_dir, os.listdir(fs_dir)
         )
@@ -535,7 +535,7 @@ def _update_version(*, version, hash_type):
             input_permissions = loads(f.read())
 
         fs_dir = os.path.join(tmpdir, os.path.basename(input_fs_dir))
-        sync_dirs(input_fs_dir, fs_dir, ignore_dot_git=True, update_git=False)
+        sync_dirs(input_fs_dir, fs_dir, update_git=False)
         logger.debug(
             "copied container feedstock dir %s: %s", fs_dir, os.listdir(fs_dir)
         )
@@ -551,7 +551,7 @@ def _update_version(*, version, hash_type):
         data = {"updated": updated, "errors": errors}
 
         data["permissions"] = get_user_execute_permissions(fs_dir)
-        sync_dirs(fs_dir, input_fs_dir, ignore_dot_git=True, update_git=False)
+        sync_dirs(fs_dir, input_fs_dir, update_git=False)
         chmod_plus_rwX(input_fs_dir, recursive=True, skip_on_error=True)
 
     return data

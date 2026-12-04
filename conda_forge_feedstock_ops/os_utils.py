@@ -60,7 +60,7 @@ def eval_cmd(cmd: list[str], **kwargs) -> str:
     return c.stdout.decode("utf-8")
 
 
-def _all_fnames(root_dir):
+def _all_fnames_except_git(root_dir):
     fnames = set()
     for root, dirs, files in os.walk(root_dir):
         for file in files:
@@ -70,7 +70,84 @@ def _all_fnames(root_dir):
                 continue
             fnames.add(os.path.join(root, dr))
 
+    # a trailing / can cause problems in certain functions for
+    # file handling since the os can be directed to follow symlinks
+    # so we remove them if they occur
+    fnames = {fn.rstrip("/") for fn in fnames}
+
+    # remove any entry with ".git"
+    fnames = {fn for fn in fnames if ".git" not in fn.split(os.path.sep)}
+
     return fnames
+
+
+# the next three routines and some changes to various symlink handling
+# in the routines below were generated from claude and reviewed by humans
+def _unlink_dest(dest_fname):
+    """Remove an existing destination path (file, symlink, or dir) in place.
+
+    Always unlink before writing so content is never copied *through* a symlink
+    that happens to sit at the destination.
+    """
+    if os.path.islink(dest_fname) or os.path.isfile(dest_fname):
+        os.remove(dest_fname)
+    elif os.path.isdir(dest_fname):
+        shutil.rmtree(dest_fname)
+
+
+def _path_is_within(root_dir, path):
+    """Return True if ``path`` is ``root_dir`` or lives underneath it."""
+    root_dir = os.path.realpath(root_dir)
+    path = os.path.realpath(path)
+    return os.path.commonpath([root_dir, path]) == root_dir
+
+
+def _raise_for_unsafe_symlinks(root_dir, fnames):
+    """Reject symlinks that are never legitimate in a feedstock tree.
+
+    In-tree symlinks (e.g. ``recipe/LICENSE -> ../LICENSE``) are allowed and are
+    copied *as symlinks* by ``sync_dirs`` -- their targets are never followed for
+    reading or writing. But two kinds of link can never be legitimate and are
+    refused here so they are neither propagated nor acted upon:
+
+    * links whose target resolves **outside** ``root_dir`` -- following one on the
+      read side would copy an arbitrary host file (e.g. ``/proc/self/environ``)
+      into the clone, and on the write side would clobber an arbitrary host file
+      (e.g. ``~/.gitconfig``);
+    * links whose target resolves **into the tree's own ``.git`` directory**
+      (e.g. ``recipe/x -> ../.git/config``) -- writing through one is a
+      code-execution vector via ``core.fsmonitor``. A plain containment check
+      misses these because ``.git`` is inside the root.
+    * links whose target is an absolute path -- would point to the absolute path
+      on the destination side which is not sensible for the context of syncing
+      directory contents
+    """
+    real_root = os.path.realpath(root_dir)
+    for fname in fnames:
+        if not os.path.islink(fname):
+            continue
+
+        if os.path.isabs(os.readlink(fname)):
+            raise RuntimeError(
+                f"Directories with symlinks to absolute paths "
+                f"cannot be synced! "
+                f"root={real_root} symlink={fname} -> {os.readlink(fname)}"
+            )
+
+        real_fname = os.path.realpath(fname)
+        if not _path_is_within(real_root, real_fname):
+            raise RuntimeError(
+                f"Directories with out-of-tree symlinks cannot be synced! "
+                f"root={real_root} symlink={fname} -> {os.readlink(fname)}"
+            )
+        rel = os.path.relpath(real_fname, real_root)
+        if ".git" in rel.split(os.path.sep) or ".git" in os.readlink(fname).split(
+            os.path.sep
+        ):
+            raise RuntimeError(
+                f"Symlinks into the git directory cannot be synced! "
+                f"root={real_root} symlink={fname} -> {os.readlink(fname)}"
+            )
 
 
 def sync_dirs(
@@ -92,30 +169,56 @@ def sync_dirs(
     dest_dir : str
         The destination directory
     ignore_dot_git : bool, optional
-        Ignore .git directories, by default True
+        Deprecated: All inputs are ignored and passing any false-y value
+        will raise an error.
     update_git : bool, optional
         Update the git index via `git add` and `git rm`, by default True
     sync_stat_metadata : bool, optional
         If True, synchronize the file/directory permissions, access/modification
         times, and flags in addition to the contents. Default is False.
+
+    Raises
+    ------
+    RuntimeError
+        If either directory contains a symlink whose target escapes the tree or
+        points into the tree's ``.git`` directory. See
+        ``_raise_for_unsafe_symlinks``.
     """
+    if not ignore_dot_git:
+        raise RuntimeError(
+            "The `ignore_dot_git` keyword for the `sync_dirs` function is ignored "
+            "due to security issues and the behavior is now always equivalent to "
+            "`ignore_dot_git=True`. Please update your code.",
+        )
+
+    # a trailing / can cause problems in certain functions for
+    # file handling since the os can be directed to follow symlinks
+    # so we remove them if they occur
+    dest_dir = dest_dir.rstrip("/")
+    source_dir = source_dir.rstrip("/")
+
     os.makedirs(dest_dir, exist_ok=True)
 
-    src_fnames = _all_fnames(source_dir)
-    dest_fnames = _all_fnames(dest_dir)
+    src_fnames = _all_fnames_except_git(source_dir)
+    dest_fnames = _all_fnames_except_git(dest_dir)
+
+    # Refuse to process trees with dangerous symlinks before touching anything.
+    # In-tree symlinks are allowed and are handled below without ever being
+    # followed for reading or writing.
+    _raise_for_unsafe_symlinks(source_dir, src_fnames)
+    _raise_for_unsafe_symlinks(dest_dir, dest_fnames)
 
     # remove files in dest that do not exist in source
     for dest_fname in dest_fnames:
-        if ignore_dot_git and ".git" in dest_fname.split(os.path.sep):
-            continue
-
-        if not os.path.exists(dest_fname):
+        if not os.path.lexists(dest_fname):
             continue
 
         rel_fname = os.path.relpath(dest_fname, dest_dir)
         src_fname = os.path.join(source_dir, rel_fname)
         if src_fname not in src_fnames:
-            if os.path.isdir(dest_fname):
+            # a symlink is a leaf even when it points at a directory: unlink it,
+            # never rmtree through it
+            if os.path.isdir(dest_fname) and not os.path.islink(dest_fname):
                 shutil.rmtree(dest_fname)
             else:
                 os.remove(dest_fname)
@@ -127,17 +230,34 @@ def sync_dirs(
                         cwd=dest_dir,
                     )
 
-    for src_fname in src_fnames:
-        if ignore_dot_git and ".git" in src_fname.split(os.path.sep):
-            continue
-
+    # Sort to process parents first
+    for src_fname in sorted(src_fnames):
         rel_fname = os.path.relpath(src_fname, source_dir)
         dest_fname = os.path.join(dest_dir, rel_fname)
-        if os.path.isdir(src_fname):
+
+        if os.path.islink(src_fname):
+            # copy the link itself; do not follow it for reading or writing
+            os.makedirs(os.path.dirname(dest_fname), exist_ok=True)
+            _unlink_dest(dest_fname)
+            os.symlink(os.readlink(src_fname), dest_fname)
+            if update_git:
+                subprocess.run(
+                    ["git", "add", "-f", rel_fname],
+                    check=True,
+                    capture_output=True,
+                    cwd=dest_dir,
+                )
+        elif os.path.isdir(src_fname):
+            # Remove it just in case destination is not a dir
+            if os.path.islink(dest_fname) or os.path.isfile(dest_fname):
+                _unlink_dest(dest_fname)
             os.makedirs(dest_fname, exist_ok=True)
         else:
             os.makedirs(os.path.dirname(dest_fname), exist_ok=True)
-            shutil.copyfile(src_fname, dest_fname)
+            # unlink any existing destination first so we write a fresh regular
+            # file and never write *through* a symlink sitting at dest_fname
+            _unlink_dest(dest_fname)
+            shutil.copyfile(src_fname, dest_fname, follow_symlinks=False)
             if update_git:
                 subprocess.run(
                     ["git", "add", "-f", rel_fname],
@@ -146,12 +266,15 @@ def sync_dirs(
                     cwd=dest_dir,
                 )
 
-        if sync_stat_metadata:
-            shutil.copystat(src_fname, dest_fname)
+        if sync_stat_metadata and not os.path.islink(src_fname):
+            shutil.copystat(src_fname, dest_fname, follow_symlinks=False)
 
 
 def _chmod_plus_rw(file_or_dir, skip_on_error=False):
     try:
+        # never chmod through a symlink to its (possibly out-of-tree) target
+        if os.path.islink(file_or_dir):
+            return
         st = os.stat(file_or_dir)
         os.chmod(file_or_dir, st.st_mode | 0o666)
     except Exception as e:
@@ -161,6 +284,9 @@ def _chmod_plus_rw(file_or_dir, skip_on_error=False):
 
 def _chmod_plus_rwx(file_or_dir, skip_on_error=False):
     try:
+        # never chmod through a symlink to its (possibly out-of-tree) target
+        if os.path.islink(file_or_dir):
+            return
         st = os.stat(file_or_dir)
         os.chmod(file_or_dir, st.st_mode | 0o777)
     except Exception as e:
@@ -205,10 +331,11 @@ def get_user_execute_permissions(path):
     dict
         A dictionary mapping file paths to True if the user has execute permission or False otherwise.
     """
-    fnames = _all_fnames(path)
+    fnames = _all_fnames_except_git(path)
     perms = {}
     for fname in sorted(fnames):
-        if ".git" in fname.split(os.path.sep):
+        # do not follow symlinks to their targets
+        if os.path.islink(fname):
             continue
 
         perm = os.stat(fname).st_mode
@@ -232,9 +359,10 @@ def reset_permissions_with_user_execute(path, perms):
     perms : dict
         A dictionary mapping file paths to True if the user has execute permission or False otherwise.
     """
-    fnames = sorted(_all_fnames(path))
+    fnames = sorted(_all_fnames_except_git(path))
     for fname in fnames:
-        if ".git" in fname.split(os.path.sep):
+        # never chmod through a symlink to its (possibly out-of-tree) target
+        if os.path.islink(fname):
             continue
 
         if os.path.exists(fname):

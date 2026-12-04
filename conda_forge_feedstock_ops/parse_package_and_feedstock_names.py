@@ -62,9 +62,7 @@ def _parse_package_and_feedstock_names_containerized(feedstock_dir):
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
         tmp_feedstock_dir = os.path.join(tmpdir, os.path.basename(feedstock_dir))
-        sync_dirs(
-            feedstock_dir, tmp_feedstock_dir, ignore_dot_git=True, update_git=False
-        )
+        sync_dirs(feedstock_dir, tmp_feedstock_dir, update_git=False)
         chmod_plus_rwX(tmpdir, recursive=True)
 
         logger.debug(

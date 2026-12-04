@@ -25,6 +25,16 @@ commit_msg = rerender(path_to_feedstock)
 
 You can customize the behavior of the package by setting environment variables as described in [settings.py](conda_forge_feedstock_ops/settings.py).
 
+## Testing
+
+To run the tests, first build the container locally
+
+```bash
+docker build -t conda-forge-feedstock-ops:test .
+```
+
+Then run the tests via `pytest`.
+
 ## Container Setup
 
 This package works by running commands inside of a container on-the-fly in order to

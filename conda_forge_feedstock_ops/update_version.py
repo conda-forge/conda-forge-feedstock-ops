@@ -670,9 +670,7 @@ def _update_version_local(feedstock_dir, version, hash_type) -> tuple[bool, set]
 def _update_version_containerized(feedstock_dir, version, hash_type):
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_feedstock_dir = os.path.join(tmpdir, os.path.basename(feedstock_dir))
-        sync_dirs(
-            feedstock_dir, tmp_feedstock_dir, ignore_dot_git=True, update_git=False
-        )
+        sync_dirs(feedstock_dir, tmp_feedstock_dir, update_git=False)
 
         perms = get_user_execute_permissions(feedstock_dir)
         with open(
@@ -711,7 +709,6 @@ def _update_version_containerized(feedstock_dir, version, hash_type):
         sync_dirs(
             tmp_feedstock_dir,
             feedstock_dir,
-            ignore_dot_git=True,
             update_git=False,
         )
         reset_permissions_with_user_execute(feedstock_dir, data["permissions"])

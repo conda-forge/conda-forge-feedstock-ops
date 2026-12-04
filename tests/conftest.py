@@ -177,3 +177,15 @@ def clone_and_checkout_repo(base_path: pathlib.Path, origin_url: str, ref: str):
         shell=True,
     )
     return str(base_path / clone_dir)
+
+
+# from https://github.com/conda-forge/conda-smithy/pull/2756 by chrisburr
+@pytest.fixture(autouse=True)
+def isolated_conda_bld_path(tmp_path_factory, monkeypatch):
+    """Give every test its own conda-build root directory.
+
+    By default conda-build uses ``<prefix>/conda-bld`` and moves its ``work``
+    directory around while rendering, so tests rendering recipes at the same
+    time (e.g. with ``pytest -n``) would race on it.
+    """
+    monkeypatch.setenv("CONDA_BLD_PATH", str(tmp_path_factory.mktemp("conda-bld")))
