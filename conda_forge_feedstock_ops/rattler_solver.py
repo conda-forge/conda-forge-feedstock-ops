@@ -1,5 +1,4 @@
 import asyncio
-import atexit
 import copy
 import datetime
 import os
@@ -11,14 +10,11 @@ from rattler import Channel, MatchSpec, RepoDataRecord, Subdir, solve
 
 from conda_forge_feedstock_ops.utils import (
     DEFAULT_RUN_EXPORTS,
-    clean_rattler_cache,
     convert_spec_to_conda_build,
     get_run_exports,
     print_debug,
     print_warning,
 )
-
-atexit.register(clean_rattler_cache)
 
 
 class RattlerSolver:
