@@ -1,4 +1,3 @@
-import atexit
 import os
 import subprocess
 import tempfile
@@ -6,7 +5,6 @@ import uuid
 from collections.abc import MutableMapping, MutableSequence
 
 from conda_forge_feedstock_ops.utils import (
-    clean_rattler_cache,
     print_debug,
 )
 from conda_forge_feedstock_ops.virtual_packages import (
@@ -15,9 +13,6 @@ from conda_forge_feedstock_ops.virtual_packages import (
 from conda_forge_feedstock_ops.yaml import (
     get_yaml_parser,
 )
-
-atexit.register(clean_rattler_cache)
-
 
 # conda-build returns every variant value as a string, keeping whatever
 # spelling the config used, but conda-smithy writes the boolean pinning keys
