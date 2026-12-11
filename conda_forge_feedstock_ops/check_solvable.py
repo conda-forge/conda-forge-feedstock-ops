@@ -8,7 +8,6 @@ import tempfile
 
 import conda_build.config
 import conda_build.variants
-import orjson
 import psutil
 from ruamel.yaml import YAML
 
@@ -17,6 +16,7 @@ from conda_forge_feedstock_ops.container_utils import (
     run_container_operation,
     should_use_container,
 )
+from conda_forge_feedstock_ops.json import dumps
 from conda_forge_feedstock_ops.os_utils import override_env, sync_dirs
 from conda_forge_feedstock_ops.rattler_build import invoke_rattler_build
 from conda_forge_feedstock_ops.rattler_solver import rattler_solver_factory
@@ -154,7 +154,10 @@ def _is_recipe_solvable_containerized(
         args += ["--additional-channels", ",".join(additional_channels)]
 
     if build_platform:
-        args += ["--build-platform", orjson.dumps(build_platform).decode("utf-8")]
+        args += [
+            "--build-platform",
+            dumps(build_platform),
+        ]
 
     if fail_fast:
         args += ["--fail-fast"]

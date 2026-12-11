@@ -8,8 +8,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-import orjson
-
+from conda_forge_feedstock_ops.json import dumps
 from conda_forge_feedstock_ops.utils import (
     ALL_PLATFORMS,
     ARCHSPEC_X86_64_VERSIONS,
@@ -88,11 +87,7 @@ class FakeRepoData:
             packages[fname] = info_dict
 
         (self.base_path / subdir).mkdir(exist_ok=True)
-        (self.base_path / subdir / "repodata.json").write_text(
-            orjson.dumps(out, option=orjson.OPT_SORT_KEYS | orjson.OPT_INDENT_2).decode(
-                "utf-8"
-            )
-        )
+        (self.base_path / subdir / "repodata.json").write_text(dumps(out))
 
     def write(self):
         all_subdirs = ALL_PLATFORMS.copy()

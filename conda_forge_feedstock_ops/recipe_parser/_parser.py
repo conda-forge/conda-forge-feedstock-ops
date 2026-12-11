@@ -6,8 +6,8 @@ from typing import Any
 import jinja2
 import jinja2.meta
 import jinja2.sandbox
-import orjson
 
+from conda_forge_feedstock_ops.json import dumps
 from conda_forge_feedstock_ops.yaml import get_yaml_parser
 
 CONDA_SELECTOR = "__###conda-selector###__"
@@ -367,7 +367,7 @@ def _replace_jinja2_vars(lines: list[str], jinja2_vars: dict) -> list[str]:
                     + "{% set "
                     + var.strip()
                     + " = "
-                    + orjson.dumps(jinja2_vars[key]).decode("utf-8")
+                    + dumps(jinja2_vars[key])
                     + " %}  # ["
                     + sel
                     + "]\n"
@@ -384,7 +384,7 @@ def _replace_jinja2_vars(lines: list[str], jinja2_vars: dict) -> list[str]:
                     + "{% set "
                     + var.strip()
                     + " = "
-                    + orjson.dumps(jinja2_vars[var.strip()]).decode("utf-8")
+                    + dumps(jinja2_vars[var.strip()])
                     + " %}"
                     + end
                 )
@@ -411,7 +411,7 @@ def _replace_jinja2_vars(lines: list[str], jinja2_vars: dict) -> list[str]:
                     "{% set "
                     + _key
                     + " = "
-                    + orjson.dumps(jinja2_vars[key]).decode("utf-8")
+                    + dumps(jinja2_vars[key])
                     + " %}"
                     + "  # ["
                     + selector
@@ -419,12 +419,7 @@ def _replace_jinja2_vars(lines: list[str], jinja2_vars: dict) -> list[str]:
                 )
             else:
                 extra_lines.append(
-                    "{% set "
-                    + key
-                    + " = "
-                    + orjson.dumps(jinja2_vars[key]).decode("utf-8")
-                    + " %}"
-                    + "\n",
+                    "{% set " + key + " = " + dumps(jinja2_vars[key]) + " %}" + "\n",
                 )
 
         new_lines = extra_lines + new_lines
