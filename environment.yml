@@ -15,7 +15,7 @@ dependencies:
   - conda-recipe-manager
   - conda-smithy >=2026
   - jinja2
-  - orjson
+  - pysimdjson
   - py-rattler >=0.28.0,<0.29a0
   - pydantic >=2.13
   - pydantic-settings >=2.15.0,<3.0.0

@@ -22,7 +22,6 @@ from typing import Any
 
 import jinja2
 import jinja2.sandbox
-import orjson
 import requests
 
 from conda_forge_feedstock_ops.container_utils import (
@@ -31,6 +30,7 @@ from conda_forge_feedstock_ops.container_utils import (
     should_use_container,
 )
 from conda_forge_feedstock_ops.hashing import hash_url
+from conda_forge_feedstock_ops.json import dumps
 from conda_forge_feedstock_ops.os_utils import (
     chmod_plus_rwX,
     get_user_execute_permissions,
@@ -675,9 +675,9 @@ def _update_version_containerized(feedstock_dir, version, hash_type):
         perms = get_user_execute_permissions(feedstock_dir)
         with open(
             os.path.join(tmpdir, f"permissions-{os.path.basename(feedstock_dir)}.json"),
-            "wb",
+            "w",
         ) as f:
-            f.write(orjson.dumps(perms))
+            f.write(dumps(perms))
 
         chmod_plus_rwX(tmpdir, recursive=True)
 

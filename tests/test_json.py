@@ -7,6 +7,7 @@ from conda_forge_feedstock_ops.json import dump, dumps, load, loads
 def test_json_round_trip_str():
     data = {"a": 1, "b": 2, "c": set([1, 2, 3])}
     dres = dumps(data)
+    print(dres)
     lres = loads(dres)
     assert data == lres
 
