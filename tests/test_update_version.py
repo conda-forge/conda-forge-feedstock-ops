@@ -210,40 +210,42 @@ def test_update_version_update_version_v1(fs_name, version, use_container):
             with open(os.path.join(YAML_PATH_V1, f"version_{fs_name}.yaml")) as fp:
                 f.write(fp.read())
 
-            variants_pth = os.path.join(
-                YAML_PATH_V1, f"version_{fs_name}_variants.yaml"
+        variants_pth = os.path.join(YAML_PATH_V1, f"version_{fs_name}_variants.yaml")
+        os.makedirs(os.path.join(fs_dir, ".ci_support"), exist_ok=True)
+
+        if os.path.exists(variants_pth):
+            with open(variants_pth) as fp:
+                cbc_text = fp.read()
+
+            with open(os.path.join(rp_dir, "conda_build_config.yaml"), "w") as fp:
+                fp.write(cbc_text)
+
+            build_variants = yaml.load(cbc_text)
+        else:
+            build_variants = {}
+
+        if "target_platform" not in build_variants:
+            build_variants["target_platform"] = ["linux-64", "osx-arm64", "win-64"]
+
+        # move target_platform to the beginning of the keys
+        build_variants = {
+            "target_platform": build_variants.pop("target_platform"),
+            **build_variants,
+        }
+
+        for assignment in itertools.product(*build_variants.values()):
+            assignment_map = dict(zip(build_variants.keys(), assignment))
+            variant_name = "_".join(
+                str(value)
+                .replace("-", "_")
+                .replace("/", "")
+                .replace(" ", "_")
+                .replace(":", "_")
+                for value in assignment_map.values()
             )
-            os.makedirs(os.path.join(fs_dir, ".ci_support"), exist_ok=True)
-
-            if os.path.exists(variants_pth):
-                with open(variants_pth) as fp:
-                    cbc_text = fp.read()
-
-                with open(os.path.join(rp_dir, "conda_build_config.yaml"), "w") as fp:
-                    fp.write(cbc_text)
-
-                build_variants = yaml.load(cbc_text)
-            else:
-                build_variants = {}
-
-            if "target_platform" not in build_variants:
-                build_variants["target_platform"] = ["linux-64", "osx-arm64", "win-64"]
-
-            # move target_platform to the beginning of the keys
-            build_variants = {
-                "target_platform": build_variants.pop("target_platform"),
-                **build_variants,
-            }
-
-            for assignment in itertools.product(*build_variants.values()):
-                assignment_map = dict(zip(build_variants.keys(), assignment))
-                variant_name = "_".join(
-                    str(value).replace("-", "_").replace("/", "")
-                    for value in assignment_map.values()
-                )
-                var_pth = os.path.join(fs_dir, ".ci_support", f"{variant_name}_.yaml")
-                with open(var_pth, "w") as fp:
-                    yaml.dump({k: [v] for k, v in assignment_map.items()}, fp)
+            var_pth = os.path.join(fs_dir, ".ci_support", f"{variant_name}_.yaml")
+            with open(var_pth, "w") as fp:
+                yaml.dump({k: [v] for k, v in assignment_map.items()}, fp)
 
         updated, errors = update_version(
             fs_dir,
