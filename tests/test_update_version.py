@@ -39,7 +39,12 @@ POSSIBLE_V0_REPLACEMENTS = {
             "- url: https://mirrors.edge.kernel.org/pub/software/scm/git/git-{{ version }}.tar.gz  # [not win]": "- url: https://mirrors.edge.kernel.org/pub/software/scm/git/git-{{ version }}.tar.xz  # [not win]",
             "sha256: a98c9b96d91544b130f13bf846ff080dda2867e77fe08700b793ab14ba5346f6  # [not win]": "sha256: c060291a3ffb43d7c99f4aa5c4d37d3751cf6bca683e7344ea407ea504d9a8d0  # [not win]",
         },
-    ]
+    ],
+    "jinja2expr": [
+        {
+            "sha256: 222b79892c74f0ebc53e719ceebce822b7125bb5015ead4bbe813ce1174d01b2": "sha256: bd296ae1a763c3971a2064e95eca4e8f391e7600e844c4ea143e80a54648f677"
+        },
+    ],
 }
 POSSIBLE_V1_REPLACEMENTS = {}
 
@@ -210,40 +215,42 @@ def test_update_version_update_version_v1(fs_name, version, use_container):
             with open(os.path.join(YAML_PATH_V1, f"version_{fs_name}.yaml")) as fp:
                 f.write(fp.read())
 
-            variants_pth = os.path.join(
-                YAML_PATH_V1, f"version_{fs_name}_variants.yaml"
+        variants_pth = os.path.join(YAML_PATH_V1, f"version_{fs_name}_variants.yaml")
+        os.makedirs(os.path.join(fs_dir, ".ci_support"), exist_ok=True)
+
+        if os.path.exists(variants_pth):
+            with open(variants_pth) as fp:
+                cbc_text = fp.read()
+
+            with open(os.path.join(rp_dir, "conda_build_config.yaml"), "w") as fp:
+                fp.write(cbc_text)
+
+            build_variants = yaml.load(cbc_text)
+        else:
+            build_variants = {}
+
+        if "target_platform" not in build_variants:
+            build_variants["target_platform"] = ["linux-64", "osx-arm64", "win-64"]
+
+        # move target_platform to the beginning of the keys
+        build_variants = {
+            "target_platform": build_variants.pop("target_platform"),
+            **build_variants,
+        }
+
+        for assignment in itertools.product(*build_variants.values()):
+            assignment_map = dict(zip(build_variants.keys(), assignment))
+            variant_name = "_".join(
+                str(value)
+                .replace("-", "_")
+                .replace("/", "")
+                .replace(" ", "_")
+                .replace(":", "_")
+                for value in assignment_map.values()
             )
-            os.makedirs(os.path.join(fs_dir, ".ci_support"), exist_ok=True)
-
-            if os.path.exists(variants_pth):
-                with open(variants_pth) as fp:
-                    cbc_text = fp.read()
-
-                with open(os.path.join(rp_dir, "conda_build_config.yaml"), "w") as fp:
-                    fp.write(cbc_text)
-
-                build_variants = yaml.load(cbc_text)
-            else:
-                build_variants = {}
-
-            if "target_platform" not in build_variants:
-                build_variants["target_platform"] = ["linux-64", "osx-arm64", "win-64"]
-
-            # move target_platform to the beginning of the keys
-            build_variants = {
-                "target_platform": build_variants.pop("target_platform"),
-                **build_variants,
-            }
-
-            for assignment in itertools.product(*build_variants.values()):
-                assignment_map = dict(zip(build_variants.keys(), assignment))
-                variant_name = "_".join(
-                    str(value).replace("-", "_").replace("/", "")
-                    for value in assignment_map.values()
-                )
-                var_pth = os.path.join(fs_dir, ".ci_support", f"{variant_name}_.yaml")
-                with open(var_pth, "w") as fp:
-                    yaml.dump({k: [v] for k, v in assignment_map.items()}, fp)
+            var_pth = os.path.join(fs_dir, ".ci_support", f"{variant_name}_.yaml")
+            with open(var_pth, "w") as fp:
+                yaml.dump({k: [v] for k, v in assignment_map.items()}, fp)
 
         updated, errors = update_version(
             fs_dir,
