@@ -39,7 +39,12 @@ POSSIBLE_V0_REPLACEMENTS = {
             "- url: https://mirrors.edge.kernel.org/pub/software/scm/git/git-{{ version }}.tar.gz  # [not win]": "- url: https://mirrors.edge.kernel.org/pub/software/scm/git/git-{{ version }}.tar.xz  # [not win]",
             "sha256: a98c9b96d91544b130f13bf846ff080dda2867e77fe08700b793ab14ba5346f6  # [not win]": "sha256: c060291a3ffb43d7c99f4aa5c4d37d3751cf6bca683e7344ea407ea504d9a8d0  # [not win]",
         },
-    ]
+    ],
+    "jinja2expr": [
+        {
+            "sha256: 222b79892c74f0ebc53e719ceebce822b7125bb5015ead4bbe813ce1174d01b2": "sha256: bd296ae1a763c3971a2064e95eca4e8f391e7600e844c4ea143e80a54648f677"
+        },
+    ],
 }
 POSSIBLE_V1_REPLACEMENTS = {}
 
