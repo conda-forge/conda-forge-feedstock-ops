@@ -24,6 +24,7 @@ FEEDSTOCK_NAME_REF_LIST = [
     ("openmpi", "main"),
     ("rustfits", "main"),
     ("conda-index", "ee3e0a3a161857f9d04e9f58ae7ecc05879ea084"),
+    ("conda-build", "main"),
 ]
 
 
@@ -126,7 +127,7 @@ def test_convert_convert_to_v1_local(tmp_path, feedstock_name, ref):
 
 @pytest.mark.parametrize(
     "feedstock_name",
-    ["conda-build", "conda-smithy"],
+    ["conda-smithy"],
 )
 def test_convert_convert_to_v1_local_raises(tmp_path, feedstock_name):
     feedstock_dir = clone_and_checkout_repo(
@@ -157,7 +158,7 @@ def test_convert_convert_to_v1_local_raises(tmp_path, feedstock_name):
 
 @pytest.mark.parametrize(
     "feedstock_name",
-    ["conda-build", "conda-smithy"],
+    ["conda-smithy"],
 )
 @skipif_no_containers
 def test_convert_convert_to_v1_containerized_raises(tmp_path, feedstock_name):
