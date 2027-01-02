@@ -19,6 +19,7 @@ from conda_forge_feedstock_ops.recipe_parser._parser import (
     _demunge_jinja2_vars,
     _munge_line,
     _parse_jinja2_variables,
+    _remove_quoted_jinja2_vars,
     _remunge_jinja2_vars,
     _replace_jinja2_vars,
     _unmunge_line,
@@ -1844,6 +1845,52 @@ test:
     s.seek(0)
     new_recipe = s.read()
     assert new_recipe == recipe_correct
+
+
+@pytest.mark.parametrize(
+    "line,correct_line",
+    [
+        # the same quotes inside and outside are not valid yaml
+        ("- '{{ pin_compatible('x') }}'\n", "- {{ pin_compatible('x') }}\n"),
+        ('- "{{ pin_compatible("x") }}"\n', '- {{ pin_compatible("x") }}\n'),
+        ("version: '{{ f('x') }}'\n", "version: {{ f('x') }}\n"),
+        # different ones are, but only versions need them
+        ("""- '{{ compiler("c") }}'\n""", """- {{ compiler("c") }}\n"""),
+        (
+            """version: '{{ version|replace("-", "_") }}'\n""",
+            """version: '{{ version|replace("-", "_") }}'\n""",
+        ),
+        (
+            """version: "{{ version|replace('-', '_') }}"\n""",
+            """version: "{{ version|replace('-', '_') }}"\n""",
+        ),
+        ('version: "{{ version }}"\n', 'version: "{{ version }}"\n'),
+    ],
+)
+def test_remove_quoted_jinja2_vars(line, correct_line):
+    assert _remove_quoted_jinja2_vars([line]) == [correct_line]
+
+
+@pytest.mark.parametrize(
+    "version_line",
+    [
+        """version: '{{ version|replace("-", "_") }}'""",
+        """version: "{{ version|replace('-', '_') }}\"""",
+    ],
+)
+def test_recipe_keeps_version_quotes(version_line):
+    recipe = f"""\
+{{% set version = "0.1-10" %}}
+
+package:
+  name: r-jpeg
+  {version_line}
+"""
+    cm = CondaMetaYAML(recipe)
+    cm.jinja2_vars["version"] = "0.1-11"
+    s = io.StringIO()
+    cm.dump(s)
+    assert s.getvalue() == recipe.replace("0.1-10", "0.1-11")
 
 
 YAML_PATH = Path(__file__).parent / "data"
