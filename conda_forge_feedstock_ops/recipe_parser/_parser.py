@@ -450,7 +450,12 @@ def _remove_quoted_jinja2_vars(lines):
 
     which causes the parser to fail.
 
-    We remove all instances of "['\"]{{" and "}}['\"]" to be safe.
+    We remove all instances of "['\"]{{" and "}}['\"]" to be safe, except for versions
+    that are valid yaml, such as
+
+        version: '{{ version|replace("-", "_") }}'
+
+    These need their quotes, because a version like 1.10 is a number without them.
     """
     new_lines = []
     for line in lines:
@@ -469,6 +474,10 @@ def _remove_quoted_jinja2_vars(lines):
             and end_jinja is not None
             and "(" in line[start_jinja:end_jinja]
             and ")" in line[start_jinja:end_jinja]
+            and not (
+                line.lstrip().startswith("version:")
+                and line[start_jinja] not in line[start_jinja + 1 : end_jinja]
+            )
         ):
             new_lines.append(re.sub(r"['\"]{{", "{{", line))
             new_lines[-1] = re.sub(r"}}['\"]", "}}", new_lines[-1])
